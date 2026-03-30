@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Duczer East — L3 Managed Services Assessment</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #F5F2E7;
+      color: #1a1a1a;
+      -webkit-font-smoothing: antialiased;
+    }
+    #root {
+      min-height: 100vh;
+    }
+    input[type="text"], input[type="email"], input[type="number"], input[type="password"] {
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    input[type="text"]:focus, input[type="email"]:focus, input[type="number"]:focus, input[type="password"]:focus {
+      border-color: #009AFA !important;
+    }
+    button { transition: all 0.2s; font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif; }
+    button:hover { opacity: 0.88; }
+    h1, h2, h3 { font-family: 'Sora', system-ui, sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #009AFA44; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #009AFA88; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <script>
+    // Storage adapter — uses localStorage for standalone deployment
+    window.storage = {
+      async get(key) {
+        try {
+          const v = localStorage.getItem(key);
+          return v != null ? { key, value: v } : null;
+        } catch { return null; }
+      },
+      async set(key, value) {
+        try {
+          localStorage.setItem(key, value);
+          return { key, value };
+        } catch { return null; }
+      },
+      async delete(key) {
+        try {
+          localStorage.removeItem(key);
+          return { key, deleted: true };
+        } catch { return null; }
+      },
+      async list(prefix) {
+        try {
+          const keys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (!prefix || k.startsWith(prefix)) keys.push(k);
+          }
+          return { keys };
+        } catch { return { keys: [] }; }
+      }
+    };
+  </script>
+  <script type="text/babel" data-type="module">
+const { useState, useEffect, useCallback, useRef } = React;
+
+const NAVY = "#0a1628";
+const NAVY_MID = "#254568";
+const TEAL = "#111d32";
+const GOLD = "#f0b930";
+const GOLD_PALE = "#FFF9E6";
+const WHITE = "#FFFFFF";
+const CREAM = "#F5F2E7";
+const GRAY50 = "#f1f3f6";
+const GRAY100 = "#e4e8ee";
+const GRAY200 = "#c8cfda";
+const GRAY400 = "#8494a7";
+const DARK = "#1a1a1a";
+const MUTED = "#666666";
+const BLUE = "#009AFA";
+const BLUE_DARK = "#007fd4";
+const BLUE_LIGHT = "#E8F4FD";
+const GREEN = "#27ae60";
+const RED = "#c0392b";
+const ORANGE = "#E87722";
+const ADMIN_CODE = "de2026";
+const FORMSPREE_URL = "https://formspree.io/f/mreoqvnk";
+const SORA = "'Sora', system-ui, sans-serif";
+const DMSANS = "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif";
+const MONO = "'JetBrains Mono', 'SF Mono', monospace";
+const LOGO_LIGHT = "https://customer-assets.emergentagent.com/job_duczer-east-redesign/artifacts/zltwsbhe_Logo-Transparency-1.png";
+const LOGO_DARK = "https://customer-assets.emergentagent.com/job_duczer-east-redesign/artifacts/u1ns3b8b_Logo-Transparency-2.png";
+
+const STEPS = [
+  { id: "start", label: "Start" },
+  { id: "platform", label: "Platform" },
+  { id: "scope", label: "Services" },
+  { id: "results", label: "Results" },
+];
+
+const PLATFORM_QS = [
+  { id: "q1", q: "How would you describe the overall Cloudera environment?", options: [
+    { label: "Small — single cluster, under 20 nodes, limited services", score: 1 },
+    { label: "Medium — 2–3 clusters, 20–50 nodes, core services", score: 2 },
+    { label: "Large — 4+ clusters, 50–100 nodes, full stack", score: 3 },
+    { label: "Enterprise — multi-region, 100+ nodes, complex hybrid", score: 4 },
+  ]},
+  { id: "q2", q: "How many data pipelines run in production?", options: [
+    { label: "Under 50", score: 1 },
+    { label: "50–200", score: 2 },
+    { label: "200–500", score: 3 },
+    { label: "500+", score: 4 },
+  ]},
+  { id: "q3", q: "What's the current state of data governance?", options: [
+    { label: "Minimal — no Atlas or Octopai, little metadata management", score: 1 },
+    { label: "Basic — Atlas deployed but lightly used, no Octopai", score: 2 },
+    { label: "Moderate — Atlas and Octopai in place, partial lineage", score: 3 },
+    { label: "Mature — full lineage, active classification, compliance reporting", score: 4 },
+  ]},
+  { id: "q4", q: "How complex is security and access management?", options: [
+    { label: "Basic — simple auth, few Ranger policies", score: 1 },
+    { label: "Standard — Kerberos/LDAP, moderate Ranger policies", score: 2 },
+    { label: "Complex — Knox, SDX, encryption, 100+ policies, audit", score: 3 },
+    { label: "Highly regulated — multi-framework compliance, extensive audit", score: 4 },
+  ]},
+  { id: "q5", q: "How many upstream data sources and downstream consumers?", options: [
+    { label: "Under 10 sources, handful of consumers", score: 1 },
+    { label: "10–30 sources, moderate consumer base", score: 2 },
+    { label: "30–75 sources, many consumers across business units", score: 3 },
+    { label: "75+ sources, enterprise-wide consumption", score: 4 },
+  ]},
+];
+
+const L3_FUNCTIONS = [
+  { key: "rca", label: "Incident escalation & root cause analysis", desc: "Deep diagnostics, log correlation, vendor case management, post-incident reviews", group: "eng" },
+  { key: "platform", label: "Platform engineering (tuning, upgrades, DR)", desc: "Cluster health, capacity planning, upgrades, patching, disaster recovery", group: "eng" },
+  { key: "governance", label: "Governance & lineage (Atlas + Octopai)", desc: "Metadata models, lineage validation, impact analysis, compliance reporting", group: "gov" },
+  { key: "security", label: "Security & access management", desc: "Ranger, Knox, Kerberos/LDAP, audit, certificates, SDX", group: "gov" },
+  { key: "performance", label: "Performance engineering", desc: "Spark/Hive/Impala tuning, NiFi optimization, Kafka rebalancing, YARN config", group: "eng" },
+  { key: "observability", label: "Observability & proactive monitoring", desc: "Custom alerting, trend analysis, runbooks, SLA dashboards, forecasting", group: "eng" },
+  { key: "automation", label: "Automation & toil reduction", desc: "Self-healing scripts, automated maintenance, drift detection, CI/CD support", group: "eng" },
+  { key: "advisory", label: "Architecture advisory", desc: "Change review, workload placement, schema advisory, migration planning", group: "eng" },
+  { key: "vendor", label: "Vendor liaison & patch intelligence", desc: "Cloudera and Octopai vendor management, CVE tracking, patch strategy", group: "ops" },
+  { key: "knowledge", label: "Knowledge management & enablement", desc: "Runbooks, tribal knowledge docs, L1/L2 training, monthly reporting", group: "gov" },
+];
+
+const PIPE_OPTIONS = [
+  { label: "Not needed — we build our own pipelines", hours: 0 },
+  { label: "Light — validation and lineage registration for new pipelines", hours: 20 },
+  { label: "Moderate — build a few new pipelines per quarter with validation", hours: 60 },
+  { label: "Heavy — regular pipeline development with full data quality", hours: 120 },
+];
+
+const FLEX_OPTIONS = [
+  { label: "Not needed right now", qtrHours: 0 },
+  { label: "Occasional — small projects a few times per year", qtrHours: 80 },
+  { label: "Regular — ongoing project work each quarter", qtrHours: 200 },
+  { label: "Significant — continuous project initiatives", qtrHours: 400 },
+];
+
+const INCIDENT_OPTIONS = [
+  { label: "Rarely — stable environment, issues are uncommon", factor: 1.0 },
+  { label: "Sometimes — a handful of complex issues each month", factor: 1.1 },
+  { label: "Frequently — regular issues needing specialist attention", factor: 1.25 },
+  { label: "Constantly — high volume, significant operational impact", factor: 1.45 },
+];
+
+const SLA_OPTIONS = [
+  { label: "Business hours (8×5)", factor: 1.0 },
+  { label: "Extended hours (12×5 or 8×7)", factor: 1.25 },
+  { label: "Around the clock (24×7)", factor: 1.7 },
+];
+
+// Calibrated to hit: Small $10-25k, Medium $25-75k, Large/Ent $50-200k
+const DEFAULT_MODEL = {
+  coreRoles: {
+    seniorEng: { monthlyCost: 25000, label: "Senior platform engineer" },
+    govSpec:   { monthlyCost: 22000, label: "Governance / lineage specialist" },
+    archLead:  { monthlyCost: 30000, label: "Engagement lead / architect" },
+  },
+  // FTE fractions: [Small, Medium, Large, Enterprise]
+  coreFTE: {
+    seniorEng: [0.15, 0.40, 0.80, 1.80],
+    govSpec:   [0.10, 0.25, 0.50, 1.00],
+    archLead:  [0.08, 0.10, 0.15, 0.30],
+  },
+  sharedOps: {
+    monthlyPoolCost: 40000,
+    accountsSharing: 10,
+    complexityKicker: 0.25,
+  },
+  pipelineRate: 175,
+  flexPoolRate: 165,
+  rangePct: 15,
+  engFunctions: ["rca", "platform", "performance", "observability", "automation", "advisory"],
+  govFunctions: ["governance", "security", "knowledge"],
+};
+
+function sk(k) { return `de-assess-v7-${k}`; }
+async function ld(key, fb) { try { const r = await window.storage.get(sk(key)); return r ? JSON.parse(r.value) : fb; } catch { return fb; } }
+async function sv(key, v) { try { await window.storage.set(sk(key), JSON.stringify(v)); } catch {} }
+
+function Dot({ active, done }) {
+  return <div style={{ width: 10, height: 10, borderRadius: 5, background: done ? BLUE : active ? NAVY : GRAY100, transition: "all 0.3s" }} />;
+}
+
+function Opt({ selected, onClick, children }) {
+  return (
+    <div onClick={onClick} style={{
+      padding: "10px 14px", borderRadius: 8, cursor: "pointer", fontSize: 13, lineHeight: 1.5,
+      border: `1.5px solid ${selected ? BLUE : GRAY100}`, background: selected ? `${BLUE}08` : WHITE,
+      color: selected ? NAVY : MUTED, fontWeight: selected ? 500 : 400, transition: "all 0.15s",
+    }}>{children}</div>
+  );
+}
+
+function NumIn({ value, onChange, prefix, suffix, w = 70, step }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+      {prefix && <span style={{ fontSize: 12, color: GRAY400 }}>{prefix}</span>}
+      <input type="number" step={step || "any"} value={value} onChange={e => onChange(parseFloat(e.target.value) || 0)} style={{
+        width: w, padding: "6px 8px", fontSize: 12, border: `1px solid ${GRAY100}`, borderRadius: 5,
+        background: WHITE, textAlign: "right", boxSizing: "border-box",
+      }} />
+      {suffix && <span style={{ fontSize: 11, color: GRAY400 }}>{suffix}</span>}
+    </div>
+  );
+}
+
+function rnd(n, nearest) { return Math.round(n / nearest) * nearest; }
+
+const App = function App() {
+  const [step, setStep] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [client, setClient] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [platform, setPlatform] = useState({});
+  const [selectedFns, setSelectedFns] = useState([]);
+  const [pipeIdx, setPipeIdx] = useState(null);
+  const [flexIdx, setFlexIdx] = useState(null);
+  const [incidentIdx, setIncidentIdx] = useState(null);
+  const [slaIdx, setSlaIdx] = useState(null);
+  const [model, setModel] = useState(JSON.parse(JSON.stringify(DEFAULT_MODEL)));
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [showCode, setShowCode] = useState(false);
+  const [codeIn, setCodeIn] = useState("");
+  const [clicks, setClicks] = useState(0);
+  const [lastCl, setLastCl] = useState(0);
+  const assessmentSentRef = useRef(false);
+  const [contactName, setContactName] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
+  const handleLogo = () => {
+    const now = Date.now();
+    if (now - lastCl < 500) {
+      const n = clicks + 1;
+      setClicks(n);
+      if (n >= 4) { setShowCode(true); setClicks(0); }
+    } else { setClicks(1); }
+    setLastCl(now);
+  };
+
+  const submitCode = () => {
+    if (codeIn === ADMIN_CODE) { setAdminOpen(true); setShowCode(false); setCodeIn(""); }
+    else { setCodeIn(""); setShowCode(false); }
+  };
+
+  useEffect(() => {
+    (async () => {
+      const d = await ld("client", {});
+      const m = await ld("model", null);
+      if (d.client) setClient(d.client);
+      if (d.contactEmail) setContactEmail(d.contactEmail);
+      if (d.platform) setPlatform(d.platform);
+      if (d.selectedFns) setSelectedFns(d.selectedFns);
+      if (d.pipeIdx != null) setPipeIdx(d.pipeIdx);
+      if (d.flexIdx != null) setFlexIdx(d.flexIdx);
+      if (d.incidentIdx != null) setIncidentIdx(d.incidentIdx);
+      if (d.slaIdx != null) setSlaIdx(d.slaIdx);
+      if (d.step != null) setStep(d.step);
+      if (m) setModel(m);
+      setReady(true);
+    })();
+  }, []);
+
+  const persist = useCallback(() => {
+    sv("client", { client, contactEmail, platform, selectedFns, pipeIdx, flexIdx, incidentIdx, slaIdx, step });
+    sv("model", model);
+  }, [client, contactEmail, platform, selectedFns, pipeIdx, flexIdx, incidentIdx, slaIdx, step, model]);
+
+  useEffect(() => { if (ready) persist(); }, [persist, ready]);
+
+  const topRef = useRef(null);
+  useEffect(() => {
+    if (topRef.current) topRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [step]);
+
+  const handleReset = async () => {
+    if (!confirm("Clear all responses and start over?")) return;
+    setClient(""); setContactEmail(""); setPlatform({}); setSelectedFns([]);
+    setPipeIdx(null); setFlexIdx(null); setIncidentIdx(null); setSlaIdx(null); setStep(0);
+    try { await window.storage.delete(sk("client")); } catch {}
+  };
+
+  // Build formatted assessment payload for Formspree
+  const buildAssessmentPayload = (e) => {
+    const platformAnswers = {};
+    PLATFORM_QS.forEach((q, i) => {
+      const answer = platform[q.id];
+      platformAnswers[`platform_q${i + 1}`] = answer ? answer.label : "Not answered";
+    });
+
+    const selectedFnLabels = selectedFns.map(key => {
+      const fn = L3_FUNCTIONS.find(f => f.key === key);
+      return fn ? fn.label : key;
+    }).join(", ");
+
+    return {
+      organization: client,
+      contact_email: contactEmail || "Not provided",
+      environment_tier: e.tierLabel,
+      complexity_score: e.cAvg.toFixed(1) + " / 4.0",
+      ...platformAnswers,
+      l3_services_selected: selectedFnLabels,
+      l3_services_count: `${e.totalFns} of ${L3_FUNCTIONS.length}`,
+      incident_frequency: incidentIdx != null ? INCIDENT_OPTIONS[incidentIdx].label : "Not answered",
+      pipeline_development: pipeIdx != null ? PIPE_OPTIONS[pipeIdx].label : "Not answered",
+      flex_resource_pool: flexIdx != null ? FLEX_OPTIONS[flexIdx].label : "Not answered",
+      sla_coverage: slaIdx != null ? SLA_OPTIONS[slaIdx].label : "Not answered",
+      estimate_range: `${fmtK(e.low)} - ${fmtK(e.high)} /month`,
+      managed_services_fee: `${fmtD(e.managedFee)} /month`,
+      pipeline_hours: e.pipeHours > 0 ? `${e.pipeHours} hrs/month` : "Not included",
+      pipeline_cost: e.pipeCost > 0 ? `${fmtD(e.pipeCost)} /month` : "N/A",
+      flex_pool_hours: e.flexQtrH > 0 ? `${e.flexQtrH} hrs/quarter` : "Not included",
+      flex_pool_cost: e.flexMoCost > 0 ? `${fmtD(e.flexMoCost)} /month` : "N/A",
+      total_monthly: fmtD(e.totalMo),
+    };
+  };
+
+  // Auto-submit assessment data when results page is reached
+  const submitAssessment = (e) => {
+    if (assessmentSentRef.current) return;
+    assessmentSentRef.current = true;
+    const payload = {
+      _subject: `L3 Assessment Completed - ${client || "Unknown"} | ${e.tierLabel} | ${fmtK(e.low)}-${fmtK(e.high)}/mo`,
+      submission_type: "Assessment Completed",
+      ...buildAssessmentPayload(e),
+    };
+    fetch(FORMSPREE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+  };
+
+  // Submit meeting request with contact info + all assessment data
+  const handleMeetingRequest = async () => {
+    if (!contactName.trim() || !contactEmail.trim()) return;
+    setSubmitting(true);
+    setSubmitError("");
+    const e = calc();
+    const payload = {
+      _subject: `Meeting Request - ${contactName} from ${client || "Unknown Org"} (${e.tierLabel} | ${fmtK(e.low)}-${fmtK(e.high)}/mo)`,
+      _replyto: contactEmail,
+      submission_type: "Meeting Request",
+      name: contactName,
+      email: contactEmail,
+      phone: contactPhone || "Not provided",
+      organization: client || "Not provided",
+      ...buildAssessmentPayload(e),
+    };
+    try {
+      const res = await fetch(FORMSPREE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        setSubmitted(true);
+      } else {
+        setSubmitError("Something went wrong. Please try again.");
+      }
+    } catch {
+      setSubmitError("Network error. Please check your connection and try again.");
+    }
+    setSubmitting(false);
+  };
+
+  const calc = () => {
+    const cVals = PLATFORM_QS.map(q => platform[q.id]?.score).filter(Boolean);
+    const cAvg = cVals.length ? cVals.reduce((a, b) => a + b, 0) / cVals.length : 2;
+    const tier = cAvg <= 1.5 ? 0 : cAvg <= 2.5 ? 1 : cAvg <= 3.5 ? 2 : 3;
+    const tierLabel = ["Small", "Medium", "Large", "Enterprise"][tier];
+
+    const incF = incidentIdx != null ? INCIDENT_OPTIONS[incidentIdx].factor : 1.0;
+    const slaF = slaIdx != null ? SLA_OPTIONS[slaIdx].factor : 1.0;
+
+    // Function coverage ratio — scales FTE based on how many functions selected
+    const engCount = selectedFns.filter(k => model.engFunctions.includes(k)).length;
+    const govCount = selectedFns.filter(k => model.govFunctions.includes(k)).length;
+    const hasEng = engCount > 0;
+    const hasGov = govCount > 0;
+    const engRatio = Math.max(0.6, engCount / model.engFunctions.length);
+    const govRatio = Math.max(0.6, govCount / model.govFunctions.length);
+
+    // Core team
+    const engFTE = hasEng ? model.coreFTE.seniorEng[tier] * engRatio * incF : 0;
+    const govFTE = hasGov ? model.coreFTE.govSpec[tier] * govRatio : 0;
+    const archFTE = model.coreFTE.archLead[tier];
+
+    const coreCost =
+      engFTE * model.coreRoles.seniorEng.monthlyCost +
+      govFTE * model.coreRoles.govSpec.monthlyCost +
+      archFTE * model.coreRoles.archLead.monthlyCost;
+
+    // Shared ops
+    const opsBase = model.sharedOps.monthlyPoolCost / model.sharedOps.accountsSharing;
+    const opsKicker = tier > 1 ? (tier - 1) * model.sharedOps.complexityKicker : 0;
+    const opsCost = opsBase * (1 + opsKicker) * slaF;
+
+    const managedFee = rnd(Math.round(coreCost + opsCost), 500);
+
+    // Variable
+    const pipeHours = pipeIdx != null ? PIPE_OPTIONS[pipeIdx].hours : 0;
+    const pipeCost = rnd(pipeHours * model.pipelineRate, 500);
+    const flexQtrH = flexIdx != null ? FLEX_OPTIONS[flexIdx].qtrHours : 0;
+    const flexMoCost = rnd(Math.round((flexQtrH * model.flexPoolRate) / 3), 500);
+
+    const totalMo = managedFee + pipeCost + flexMoCost;
+    const m = model.rangePct / 100;
+    const low = rnd(Math.round(totalMo * (1 - m)), 1000);
+    const high = rnd(Math.round(totalMo * (1 + m)), 1000);
+
+    return {
+      cAvg, tier, tierLabel, incF, slaF,
+      engFTE, govFTE, archFTE, engRatio, govRatio,
+      coreCost, opsCost, managedFee,
+      pipeHours, pipeCost, flexQtrH, flexMoCost,
+      totalMo, low, high,
+      totalFns: selectedFns.length,
+    };
+  };
+
+  const canNext = () => {
+    if (step === 0) return client.trim().length > 0;
+    if (step === 1) return PLATFORM_QS.every(q => platform[q.id] != null);
+    if (step === 2) return selectedFns.length > 0 && pipeIdx != null && flexIdx != null && incidentIdx != null && slaIdx != null;
+    return true;
+  };
+
+  if (!ready) return <div style={{ padding: 40, textAlign: "center", color: GRAY400, fontFamily: DMSANS }}>Loading...</div>;
+
+  const fmtK = n => n >= 1000 ? `$${Math.round(n / 1000).toLocaleString()}k` : `$${n.toLocaleString()}`;
+  const fmtD = n => `$${n.toLocaleString()}`;
+
+  return (
+    <div style={{ fontFamily: DMSANS, minHeight: "100vh" }}>
+      {/* Sticky Header */}
+      <div style={{
+        position: "sticky", top: 0, zIndex: 100, background: WHITE, height: 68,
+        borderBottom: `1px solid rgba(0,0,0,0.07)`, boxShadow: "0 1px 8px rgba(0,0,0,0.06)",
+        display: "flex", alignItems: "center", justifyContent: "center",
+      }}>
+        <div style={{ maxWidth: 600, width: "100%", padding: "0 20px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <img onClick={handleLogo} src={LOGO_LIGHT} alt="Duczer East" style={{ height: 48, cursor: "default", userSelect: "none" }} />
+          </div>
+          <button onClick={handleReset} style={{ fontSize: 11, fontFamily: DMSANS, color: GRAY400, background: "none", border: "none", cursor: "pointer" }}>Reset</button>
+        </div>
+      </div>
+
+      {/* Main content area */}
+      <div ref={topRef} style={{ maxWidth: 600, margin: "0 auto", padding: "24px 20px 120px" }}>
+
+      {/* Passcode modal */}
+      {showCode && !adminOpen && (
+        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(10,22,40,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
+          <div style={{ background: WHITE, borderRadius: 14, padding: 24, width: 300, boxShadow: "0 8px 32px rgba(0,0,0,0.2)", border: `1px solid ${GRAY100}` }}>
+            <div style={{ fontFamily: SORA, fontSize: 14, fontWeight: 600, color: NAVY, marginBottom: 12 }}>Access code</div>
+            <input type="password" value={codeIn} onChange={e => setCodeIn(e.target.value)} onKeyDown={e => e.key === "Enter" && submitCode()}
+              autoFocus placeholder="Enter code..." style={{ width: "100%", padding: "10px 12px", fontSize: 14, border: `1.5px solid ${GRAY100}`, borderRadius: 8, boxSizing: "border-box", marginBottom: 12 }} />
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button onClick={() => { setShowCode(false); setCodeIn(""); }} style={{ padding: "8px 16px", fontSize: 13, color: MUTED, background: "none", border: `1px solid ${GRAY100}`, borderRadius: 8, cursor: "pointer" }}>Cancel</button>
+              <button onClick={submitCode} style={{ padding: "8px 16px", fontSize: 13, color: WHITE, background: BLUE, border: "none", borderRadius: 8, cursor: "pointer", boxShadow: `0 4px 14px ${BLUE}44` }}>Enter</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════ ADMIN ═══════ */}
+      {adminOpen && (
+        <div style={{ border: `2px solid ${BLUE}`, borderRadius: 14, padding: 20, marginBottom: 20, background: BLUE_LIGHT }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ fontSize: 14, fontWeight: 600, color: NAVY }}>Internal pricing model</span>
+              <span style={{ background: "#e24b4a", color: WHITE, fontSize: 9, padding: "2px 8px", borderRadius: 10, fontWeight: 600 }}>INTERNAL</span>
+            </div>
+            <button onClick={() => setAdminOpen(false)} style={{ fontSize: 12, color: GRAY400, background: "none", border: `1px solid ${GRAY100}`, borderRadius: 6, padding: "4px 12px", cursor: "pointer" }}>Close</button>
+          </div>
+
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: NAVY, marginBottom: 6 }}>Core team — monthly fully-loaded cost</div>
+            {Object.entries(model.coreRoles).map(([k, v]) => (
+              <div key={k} style={{ display: "flex", alignItems: "center", padding: "4px 0", borderBottom: `1px solid ${GRAY100}` }}>
+                <span style={{ flex: 1, fontSize: 12, color: DARK }}>{v.label}</span>
+                <NumIn value={v.monthlyCost} onChange={val => setModel(m => ({ ...m, coreRoles: { ...m.coreRoles, [k]: { ...v, monthlyCost: val } } }))} prefix="$" suffix="/mo" w={75} />
+              </div>
+            ))}
+          </div>
+
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: NAVY, marginBottom: 4 }}>Core FTE per client <span style={{ fontWeight: 400, color: GRAY400 }}>[S, M, L, Ent]</span></div>
+            {Object.entries(model.coreFTE).map(([k, vals]) => (
+              <div key={k} style={{ display: "flex", alignItems: "center", padding: "4px 0", borderBottom: `1px solid ${GRAY100}`, gap: 6 }}>
+                <span style={{ flex: 1, fontSize: 12, color: DARK }}>{model.coreRoles[k]?.label || k}</span>
+                {vals.map((v, i) => (
+                  <input key={i} type="number" step="0.05" value={v} onChange={e => {
+                    const nv = [...vals]; nv[i] = parseFloat(e.target.value) || 0;
+                    setModel(m => ({ ...m, coreFTE: { ...m.coreFTE, [k]: nv } }));
+                  }} style={{ width: 48, padding: "4px", fontSize: 11, border: `1px solid ${GRAY100}`, borderRadius: 4, textAlign: "center" }} />
+                ))}
+              </div>
+            ))}
+          </div>
+
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: NAVY, marginBottom: 6 }}>Shared operations</div>
+            <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
+              <div>
+                <div style={{ fontSize: 11, color: GRAY400, marginBottom: 3 }}>Pool cost/mo</div>
+                <NumIn value={model.sharedOps.monthlyPoolCost} onChange={v => setModel(m => ({ ...m, sharedOps: { ...m.sharedOps, monthlyPoolCost: v } }))} prefix="$" w={70} />
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: GRAY400, marginBottom: 3 }}>Accts sharing</div>
+                <NumIn value={model.sharedOps.accountsSharing} onChange={v => setModel(m => ({ ...m, sharedOps: { ...m.sharedOps, accountsSharing: v } }))} w={40} />
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: GRAY400, marginBottom: 3 }}>Tier kicker</div>
+                <NumIn value={Math.round(model.sharedOps.complexityKicker * 100)} onChange={v => setModel(m => ({ ...m, sharedOps: { ...m.sharedOps, complexityKicker: v / 100 } }))} suffix="%" w={40} />
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 14 }}>
+            <div>
+              <div style={{ fontSize: 11, color: GRAY400, marginBottom: 3 }}>Pipeline $/hr</div>
+              <NumIn value={model.pipelineRate} onChange={v => setModel(m => ({ ...m, pipelineRate: v }))} prefix="$" w={55} />
+            </div>
+            <div>
+              <div style={{ fontSize: 11, color: GRAY400, marginBottom: 3 }}>Flex $/hr</div>
+              <NumIn value={model.flexPoolRate} onChange={v => setModel(m => ({ ...m, flexPoolRate: v }))} prefix="$" w={55} />
+            </div>
+            <div>
+              <div style={{ fontSize: 11, color: GRAY400, marginBottom: 3 }}>Range ±</div>
+              <NumIn value={model.rangePct} onChange={v => setModel(m => ({ ...m, rangePct: v }))} suffix="%" w={40} />
+            </div>
+          </div>
+
+          <button onClick={() => { if (confirm("Reset to defaults?")) setModel(JSON.parse(JSON.stringify(DEFAULT_MODEL))); }}
+            style={{ fontSize: 11, color: GRAY400, background: "none", border: `1px solid ${GRAY100}`, borderRadius: 6, padding: "4px 12px", cursor: "pointer" }}>Reset defaults</button>
+
+          {step === 3 && (() => {
+            const e = calc();
+            return (
+              <div style={{ background: GRAY50, borderRadius: 8, padding: 10, fontSize: 10, color: GRAY400, lineHeight: 1.9, marginTop: 12, fontFamily: MONO }}>
+                <strong>Live:</strong> {e.tierLabel} (avg {e.cAvg.toFixed(1)}) | Eng {e.engFTE.toFixed(2)} Gov {e.govFTE.toFixed(2)} Arch {e.archFTE.toFixed(2)} FTE<br />
+                Core: {fmtD(Math.round(e.coreCost))} + Ops: {fmtD(Math.round(e.opsCost))} = Managed: {fmtD(e.managedFee)}<br/>
+                Pipe: {e.pipeHours}h={fmtD(e.pipeCost)} | Flex: {e.flexQtrH}h/q={fmtD(e.flexMoCost)}/mo<br/>
+                Total: {fmtD(e.totalMo)}/mo | ROM: {fmtK(e.low)} – {fmtK(e.high)}
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* Progress */}
+      {!adminOpen && (
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 28 }}>
+          {STEPS.map((s, i) => (
+            <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 6, flex: i < STEPS.length - 1 ? 1 : 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 5, cursor: i <= step ? "pointer" : "default" }} onClick={() => i <= step && setStep(i)}>
+                <Dot active={i === step} done={i < step} />
+                <span style={{ fontFamily: SORA, fontSize: 11, fontWeight: i === step ? 600 : 400, color: i === step ? NAVY : i < step ? BLUE : GRAY200 }}>{s.label}</span>
+              </div>
+              {i < STEPS.length - 1 && <div style={{ flex: 1, height: 1, background: i < step ? BLUE : GRAY100 }} />}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ═══════ STEP 0 ═══════ */}
+      {step === 0 && (
+        <div>
+          <div style={{ background: `linear-gradient(135deg, #000 0%, ${NAVY_MID} 50%, #000 100%)`, borderRadius: 14, padding: "36px 32px", marginBottom: 28, position: "relative", overflow: "hidden" }}>
+            <div style={{ position: "absolute", top: -40, right: -40, width: 220, height: 220, background: `radial-gradient(circle, ${BLUE}22, transparent 70%)` }} />
+            <div style={{ position: "absolute", bottom: -30, left: -30, width: 160, height: 160, background: `radial-gradient(circle, ${GOLD}15, transparent 70%)` }} />
+            <img src={LOGO_DARK} alt="Duczer East" style={{ height: 40, marginBottom: 20, position: "relative" }} />
+            <h1 style={{ fontFamily: SORA, color: WHITE, fontSize: 24, fontWeight: 700, margin: "0 0 8px", position: "relative" }}>L3 Managed Services</h1>
+            <p style={{ fontFamily: SORA, color: BLUE, fontSize: 15, fontWeight: 500, margin: "0 0 16px", position: "relative" }}>Cloudera & Octopai — Quick Discovery</p>
+            <p style={{ color: "#ffffff88", fontSize: 13, lineHeight: 1.7, margin: 0, maxWidth: 480, position: "relative" }}>Answer a few questions about your platform and the services you're looking for. You'll receive an immediate rough-order-of-magnitude estimate to help gauge the investment level.</p>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 20 }}>
+            <div>
+              <label style={{ fontFamily: SORA, fontSize: 13, fontWeight: 500, color: NAVY, display: "block", marginBottom: 6 }}>Organization name</label>
+              <input type="text" value={client} onChange={e => setClient(e.target.value)} placeholder="e.g. Acme Financial Services" style={{ width: "100%", padding: "12px 16px", fontSize: 15, border: `1.5px solid ${client ? BLUE : GRAY100}`, borderRadius: 10, background: WHITE, boxSizing: "border-box", outline: "none" }} />
+            </div>
+            <div>
+              <label style={{ fontFamily: SORA, fontSize: 13, fontWeight: 500, color: NAVY, display: "block", marginBottom: 6 }}>Contact email <span style={{ fontWeight: 400, color: GRAY400 }}>(optional)</span></label>
+              <input type="email" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="you@company.com" style={{ width: "100%", padding: "12px 16px", fontSize: 15, border: `1.5px solid ${contactEmail ? BLUE : GRAY100}`, borderRadius: 10, background: WHITE, boxSizing: "border-box", outline: "none" }} />
+            </div>
+          </div>
+          <div style={{ padding: 16, background: BLUE_LIGHT, borderRadius: 14, fontSize: 13, color: MUTED, lineHeight: 1.7, border: `1px solid ${BLUE}22` }}>
+            This takes about <strong style={{ color: DARK }}>3 minutes</strong>. You'll get an immediate rough estimate. If the range looks right, we follow up with a detailed discovery to build a formal proposal.
+          </div>
+        </div>
+      )}
+
+      {/* ═══════ STEP 1 ═══════ */}
+      {step === 1 && (
+        <div>
+          <h2 style={{ fontFamily: SORA, fontSize: 18, fontWeight: 600, color: NAVY, margin: "0 0 4px" }}>Your platform</h2>
+          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 24px" }}>Help us understand the scale and complexity of your Cloudera environment.</p>
+          {PLATFORM_QS.map((q, qi) => (
+            <div key={q.id} style={{ marginBottom: 24 }}>
+              <div style={{ fontSize: 13, fontWeight: 500, color: DARK, marginBottom: 10 }}>
+                <span style={{ color: BLUE, fontWeight: 700, marginRight: 8 }}>{qi + 1}.</span>{q.q}
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {q.options.map((opt, i) => (
+                  <Opt key={i} selected={platform[q.id]?.score === opt.score} onClick={() => setPlatform(p => ({ ...p, [q.id]: opt }))}>{opt.label}</Opt>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ═══════ STEP 2 ═══════ */}
+      {step === 2 && (
+        <div>
+          <h2 style={{ fontFamily: SORA, fontSize: 18, fontWeight: 600, color: NAVY, margin: "0 0 4px" }}>Services you need</h2>
+          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 24px" }}>Select the Level 3 capabilities and services your organization needs.</p>
+
+          <div style={{ marginBottom: 28 }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: DARK, marginBottom: 2 }}>
+              <span style={{ color: BLUE, fontWeight: 700, marginRight: 8 }}>1.</span>Which L3 support areas do you need?
+            </div>
+            <p style={{ fontSize: 11, color: GRAY400, margin: "0 0 10px" }}>These are specialist capabilities beyond standard break-fix support. Select all that apply.</p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+              {L3_FUNCTIONS.map(fn => {
+                const sel = selectedFns.includes(fn.key);
+                return (
+                  <div key={fn.key} onClick={() => setSelectedFns(p => sel ? p.filter(k => k !== fn.key) : [...p, fn.key])} style={{
+                    padding: "10px 14px", borderRadius: 8, cursor: "pointer", fontSize: 13,
+                    border: `1.5px solid ${sel ? BLUE : GRAY100}`, background: sel ? `${BLUE}08` : WHITE,
+                    color: sel ? NAVY : MUTED, display: "flex", alignItems: "flex-start", gap: 10,
+                  }}>
+                    <div style={{ width: 18, height: 18, borderRadius: 4, border: `1.5px solid ${sel ? BLUE : GRAY100}`, background: sel ? BLUE : WHITE, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 1 }}>
+                      {sel && <span style={{ color: WHITE, fontSize: 12, fontWeight: 700 }}>&#10003;</span>}
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: sel ? 500 : 400 }}>{fn.label}</div>
+                      <div style={{ fontSize: 11, color: GRAY400, marginTop: 2 }}>{fn.desc}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 28, padding: 16, background: GRAY50, borderRadius: 14, border: `1px solid ${GRAY100}` }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: DARK, marginBottom: 2 }}>
+              <span style={{ color: BLUE, fontWeight: 700, marginRight: 8 }}>2.</span>How often do you expect issues at this level?
+            </div>
+            <p style={{ fontSize: 11, color: GRAY400, margin: "0 0 10px" }}>Problems your current team can't easily resolve — deep diagnostics, performance degradation, governance gaps, security incidents.</p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {INCIDENT_OPTIONS.map((opt, i) => (
+                <Opt key={i} selected={incidentIdx === i} onClick={() => setIncidentIdx(i)}>{opt.label}</Opt>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 24 }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: DARK, marginBottom: 10 }}>
+              <span style={{ color: BLUE, fontWeight: 700, marginRight: 8 }}>3.</span>Do you need help building and validating new data pipelines?
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {PIPE_OPTIONS.map((opt, i) => <Opt key={i} selected={pipeIdx === i} onClick={() => setPipeIdx(i)}>{opt.label}</Opt>)}
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 24 }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: DARK, marginBottom: 10 }}>
+              <span style={{ color: BLUE, fontWeight: 700, marginRight: 8 }}>4.</span>Would you benefit from a flexible pool of specialists for ad-hoc projects?
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {FLEX_OPTIONS.map((opt, i) => <Opt key={i} selected={flexIdx === i} onClick={() => setFlexIdx(i)}>{opt.label}</Opt>)}
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 24 }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: DARK, marginBottom: 10 }}>
+              <span style={{ color: BLUE, fontWeight: 700, marginRight: 8 }}>5.</span>What response coverage do you need?
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {SLA_OPTIONS.map((opt, i) => <Opt key={i} selected={slaIdx === i} onClick={() => setSlaIdx(i)}>{opt.label}</Opt>)}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════ STEP 3: RESULTS ═══════ */}
+      {step === 3 && (() => {
+        const e = calc();
+        // Auto-submit assessment data to Formspree (fires once)
+        submitAssessment(e);
+        return (
+          <div>
+            <div style={{ background: `linear-gradient(135deg, #000 0%, ${NAVY_MID} 50%, #000 100%)`, borderRadius: 14, padding: "28px 28px 24px", marginBottom: 24, position: "relative", overflow: "hidden" }}>
+              <div style={{ position: "absolute", top: -30, right: -30, width: 200, height: 200, background: `radial-gradient(circle, ${BLUE}22, transparent 70%)` }} />
+              <img src={LOGO_DARK} alt="Duczer East" style={{ height: 32, marginBottom: 16, position: "relative" }} />
+              <div style={{ fontSize: 11, fontFamily: MONO, color: BLUE, letterSpacing: 2, marginBottom: 6, position: "relative" }}>ROUGH-ORDER-OF-MAGNITUDE ESTIMATE</div>
+              <h2 style={{ fontFamily: SORA, color: WHITE, fontSize: 22, fontWeight: 600, margin: "0 0 8px", position: "relative" }}>{client}</h2>
+              <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+                <span style={{ fontSize: 12, color: "#ffffff77" }}>{e.tierLabel} environment</span>
+                <span style={{ fontSize: 12, color: "#ffffff77" }}>{e.totalFns} L3 service areas</span>
+                <span style={{ fontSize: 12, color: "#ffffff77" }}>{SLA_OPTIONS[slaIdx]?.label}</span>
+              </div>
+            </div>
+
+            {/* Big ROM number */}
+            <div style={{ background: WHITE, borderRadius: 14, padding: "24px 28px", marginBottom: 16, borderLeft: `4px solid ${BLUE}`, textAlign: "center", boxShadow: "0 1px 3px rgba(10,22,40,0.04)", border: `1px solid ${GRAY100}` }}>
+              <div style={{ fontSize: 12, color: MUTED, marginBottom: 6 }}>Indicative monthly investment</div>
+              <div style={{ fontFamily: SORA, fontSize: 36, fontWeight: 700, color: NAVY }}>{fmtK(e.low)}<span style={{ fontSize: 20, fontWeight: 400, color: GRAY200 }}> – </span>{fmtK(e.high)}</div>
+              <div style={{ fontSize: 12, fontFamily: MONO, color: BLUE, fontWeight: 500, marginTop: 6 }}>per month · order of magnitude</div>
+            </div>
+
+            <div style={{ background: BLUE_LIGHT, borderRadius: 14, padding: "12px 16px", marginBottom: 24, fontSize: 12, color: NAVY_MID, lineHeight: 1.7, border: `1px solid ${BLUE}22` }}>
+              This is a <strong style={{ color: NAVY }}>rough-order-of-magnitude estimate</strong> intended to give you an initial sense of the investment level. It is based on broad assumptions and the information provided here. A detailed discovery will refine this into a formal proposal — the final figure may differ based on factors not captured in this initial assessment.
+            </div>
+
+            {/* What's included */}
+            <h3 style={{ fontFamily: SORA, fontSize: 15, fontWeight: 600, color: NAVY, margin: "0 0 14px" }}>What's included</h3>
+
+            <div style={{ padding: "16px 20px", background: WHITE, borderRadius: 14, marginBottom: 12, borderLeft: `4px solid ${BLUE}`, boxShadow: "0 1px 3px rgba(10,22,40,0.04)", border: `1px solid ${GRAY100}` }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                <div style={{ fontFamily: SORA, fontSize: 14, fontWeight: 600, color: NAVY }}>L3 Managed Platform Services</div>
+                <div style={{ fontFamily: MONO, fontSize: 14, fontWeight: 600, color: NAVY }}>{fmtD(e.managedFee)}<span style={{ fontSize: 11, fontWeight: 400, color: GRAY400 }}> /month</span></div>
+              </div>
+              <div style={{ fontSize: 12, color: MUTED, lineHeight: 1.7, marginBottom: 10 }}>
+                A dedicated team of senior Cloudera and Octopai practitioners supporting your platform with the following capabilities:
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                {selectedFns.map(key => {
+                  const fn = L3_FUNCTIONS.find(f => f.key === key);
+                  return fn ? (
+                    <span key={key} style={{ padding: "4px 10px", background: CREAM, borderRadius: 16, fontSize: 11, color: NAVY, fontWeight: 500, border: `1px solid ${GRAY100}` }}>{fn.label}</span>
+                  ) : null;
+                })}
+              </div>
+            </div>
+
+            {e.pipeHours > 0 && (
+              <div style={{ padding: "16px 20px", background: WHITE, borderRadius: 14, marginBottom: 12, borderLeft: `4px solid ${BLUE}`, boxShadow: "0 1px 3px rgba(10,22,40,0.04)", border: `1px solid ${GRAY100}` }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div>
+                    <div style={{ fontFamily: SORA, fontSize: 14, fontWeight: 600, color: NAVY }}>Pipeline Development & Validation</div>
+                    <div style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>New pipeline builds, data quality validation, and lineage integration</div>
+                  </div>
+                  <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                    <div style={{ fontFamily: MONO, fontSize: 14, fontWeight: 600, color: NAVY }}>Up to {e.pipeHours} hrs<span style={{ fontSize: 11, fontWeight: 400, color: GRAY400 }}> /month</span></div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {e.flexQtrH > 0 && (
+              <div style={{ padding: "16px 20px", background: WHITE, borderRadius: 14, marginBottom: 12, borderLeft: `4px solid ${GREEN}`, boxShadow: "0 1px 3px rgba(10,22,40,0.04)", border: `1px solid ${GRAY100}` }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div>
+                    <div style={{ fontFamily: SORA, fontSize: 14, fontWeight: 600, color: NAVY }}>Flexible Resource Pool</div>
+                    <div style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>On-demand specialists for projects and ad-hoc initiatives</div>
+                  </div>
+                  <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                    <div style={{ fontFamily: MONO, fontSize: 14, fontWeight: 600, color: NAVY }}>Up to {e.flexQtrH} hrs<span style={{ fontSize: 11, fontWeight: 400, color: GRAY400 }}> /quarter</span></div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {(e.pipeHours > 0 || e.flexQtrH > 0) && (
+              <div style={{ fontSize: 11, color: GRAY400, lineHeight: 1.7, padding: "0 4px", marginBottom: 28 }}>
+                * Additional hours beyond included allocations for pipeline development and flexible resource pool are available at agreed rates.
+              </div>
+            )}
+
+            {/* Team */}
+            <h3 style={{ fontFamily: SORA, fontSize: 15, fontWeight: 600, color: NAVY, margin: "0 0 8px" }}>Your team</h3>
+            <p style={{ fontSize: 12, color: MUTED, margin: "0 0 14px" }}>Senior practitioners from day one — no layers of coordinators or junior staff.</p>
+            <div style={{ padding: "16px 20px", background: WHITE, borderRadius: 14, marginBottom: 28, boxShadow: "0 1px 3px rgba(10,22,40,0.04)", border: `1px solid ${GRAY100}` }}>
+              {[
+                { role: "Engagement lead / architect", initials: "EA", desc: "Strategic oversight, architecture advisory, client alignment", show: true },
+                { role: "Senior platform engineer", initials: "PE", desc: "Platform operations, incident resolution, performance tuning, upgrades", show: selectedFns.some(k => model.engFunctions.includes(k)) },
+                { role: "Governance & lineage specialist", initials: "GL", desc: "Atlas, Octopai, security policies, compliance, knowledge management", show: selectedFns.some(k => model.govFunctions.includes(k)) },
+                { role: "Data engineer", initials: "DE", desc: "Pipeline development, data quality, testing, deployment", show: e.pipeHours > 0 },
+              ].filter(r => r.show).map((r, i, arr) => (
+                <div key={r.role} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: i < arr.length - 1 ? `1px solid ${GRAY100}` : "none" }}>
+                  <div style={{ width: 32, height: 32, borderRadius: 16, background: `${BLUE}15`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <span style={{ fontFamily: MONO, fontSize: 11, fontWeight: 600, color: BLUE }}>{r.initials}</span>
+                  </div>
+                  <div>
+                    <div style={{ fontFamily: SORA, fontSize: 13, fontWeight: 500, color: NAVY }}>{r.role}</div>
+                    <div style={{ fontSize: 11, color: MUTED, marginTop: 1 }}>{r.desc}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Next steps — Contact Form (like KYC AML app) */}
+            <div style={{ background: `linear-gradient(135deg, #000 0%, ${NAVY_MID} 50%, #000 100%)`, borderRadius: 14, padding: "24px 24px 20px", marginBottom: 20, position: "relative", overflow: "hidden" }}>
+              <div style={{ position: "absolute", top: -20, right: -20, width: 160, height: 160, background: `radial-gradient(circle, ${BLUE}22, transparent 70%)` }} />
+
+              {submitted ? (
+                <div style={{ textAlign: "center", padding: "20px 0" }}>
+                  <div style={{ width: 48, height: 48, borderRadius: 24, background: `${GREEN}20`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
+                    <span style={{ fontSize: 24, color: GREEN }}>&#10003;</span>
+                  </div>
+                  <div style={{ fontFamily: SORA, fontSize: 18, fontWeight: 600, color: WHITE, marginBottom: 8 }}>Request received</div>
+                  <div style={{ fontSize: 13, color: "#ffffffaa", lineHeight: 1.7 }}>
+                    We'll reach out at <strong style={{ color: GOLD }}>{contactEmail}</strong> to schedule your detailed discovery call.
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <div style={{ fontFamily: SORA, fontSize: 16, fontWeight: 600, color: GOLD, marginBottom: 4 }}>Interested? Let's schedule a discovery call.</div>
+                  <div style={{ fontSize: 13, color: "#ffffffaa", lineHeight: 1.7, marginBottom: 16 }}>
+                    One of our senior practitioners will walk you through a deeper assessment and deliver a formal proposal with precise scoping, SLAs, and commercial terms.
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
+                    <div>
+                      <label style={{ fontSize: 11, color: "#ffffff88", display: "block", marginBottom: 4 }}>Your name *</label>
+                      <input type="text" value={contactName} onChange={ev => setContactName(ev.target.value)} placeholder="Full name"
+                        style={{ width: "100%", padding: "10px 14px", fontSize: 14, background: "#ffffff12", border: `1.5px solid #ffffff22`, borderRadius: 8, color: WHITE, boxSizing: "border-box", outline: "none" }} />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: 11, color: "#ffffff88", display: "block", marginBottom: 4 }}>Email *</label>
+                      <input type="email" value={contactEmail} onChange={ev => setContactEmail(ev.target.value)} placeholder="you@company.com"
+                        style={{ width: "100%", padding: "10px 14px", fontSize: 14, background: "#ffffff12", border: `1.5px solid #ffffff22`, borderRadius: 8, color: WHITE, boxSizing: "border-box", outline: "none" }} />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: 11, color: "#ffffff88", display: "block", marginBottom: 4 }}>Phone <span style={{ color: "#ffffff44" }}>(optional)</span></label>
+                      <input type="text" value={contactPhone} onChange={ev => setContactPhone(ev.target.value)} placeholder="+1 (555) 000-0000"
+                        style={{ width: "100%", padding: "10px 14px", fontSize: 14, background: "#ffffff12", border: `1.5px solid #ffffff22`, borderRadius: 8, color: WHITE, boxSizing: "border-box", outline: "none" }} />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: 11, color: "#ffffff88", display: "block", marginBottom: 4 }}>Organization</label>
+                      <input type="text" value={client} readOnly
+                        style={{ width: "100%", padding: "10px 14px", fontSize: 14, background: "#ffffff08", border: `1.5px solid #ffffff11`, borderRadius: 8, color: "#ffffff66", boxSizing: "border-box", outline: "none" }} />
+                    </div>
+                  </div>
+                  {submitError && (
+                    <div style={{ fontSize: 12, color: RED, marginBottom: 12, padding: "8px 12px", background: `${RED}15`, borderRadius: 8 }}>{submitError}</div>
+                  )}
+                  <button onClick={handleMeetingRequest} disabled={submitting || !contactName.trim() || !contactEmail.trim()}
+                    style={{
+                      width: "100%", padding: "12px 24px", fontFamily: SORA, fontSize: 14, fontWeight: 600,
+                      color: NAVY, background: submitting ? GRAY200 : BLUE, border: "none", borderRadius: 8,
+                      cursor: submitting || !contactName.trim() || !contactEmail.trim() ? "default" : "pointer",
+                      opacity: !contactName.trim() || !contactEmail.trim() ? 0.5 : 1,
+                      boxShadow: `0 4px 14px ${BLUE}44`,
+                    }}>
+                    {submitting ? "Sending..." : "Request Discovery Call"}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div style={{ background: `linear-gradient(135deg, #000 0%, ${NAVY_MID} 50%, #000 100%)`, borderRadius: 14, padding: "16px 24px", textAlign: "center" }}>
+              <img src={LOGO_DARK} alt="Duczer East" style={{ height: 28, marginBottom: 8 }} />
+              <div>
+                <span style={{ fontFamily: SORA, color: BLUE, fontSize: 13, fontStyle: "italic", fontWeight: 500 }}>Built Different. Delivered Faster.</span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      </div>{/* end content wrapper */}
+
+      {/* Fixed Bottom Nav Bar */}
+      <div style={{
+        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 100,
+        background: "rgba(255,255,255,0.98)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)",
+        borderTop: `1px solid ${GRAY100}`, padding: "14px 24px",
+        boxShadow: "0 -4px 20px rgba(0,0,0,0.05)",
+      }}>
+        <div style={{ maxWidth: 600, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          {step > 0 ? (
+            <button onClick={() => setStep(s => s - 1)} style={{
+              fontFamily: SORA, padding: "10px 20px", fontSize: 13, fontWeight: 500, color: MUTED,
+              background: "none", border: `1.5px solid ${GRAY100}`, borderRadius: 8, cursor: "pointer",
+            }}>← Back</button>
+          ) : <div />}
+          {step < 3 ? (
+            <button onClick={() => canNext() && setStep(s => s + 1)} disabled={!canNext()} style={{
+              fontFamily: SORA, padding: "10px 28px", fontSize: 13, fontWeight: 600, color: canNext() ? WHITE : GRAY400,
+              background: canNext() ? BLUE : GRAY100, border: "none", borderRadius: 8,
+              cursor: canNext() ? "pointer" : "default",
+              boxShadow: canNext() ? `0 4px 14px rgba(0,154,250,0.4)` : "none",
+            }}>
+              {step === 2 ? "See your estimate →" : "Continue →"}
+            </button>
+          ) : (
+            <div style={{ fontFamily: MONO, fontSize: 11, color: GRAY400 }}>Step {step + 1} of {STEPS.length}</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(App));
+  </script>
+</body>
+</html>
