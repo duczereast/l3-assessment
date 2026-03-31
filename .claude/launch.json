@@ -1,0 +1,17 @@
+{
+  "servers": [
+    {
+      "name": "Local HTTP Server (Python)",
+      "command": "python3 -m http.server 8080",
+      "url": "http://localhost:8080",
+      "description": "Serves index.html locally — no install needed"
+    },
+    {
+      "name": "Local HTTP Server (npx serve)",
+      "command": "npx serve -p 8080",
+      "url": "http://localhost:8080",
+      "description": "Alternative: uses npx serve (requires Node.js)"
+    }
+  ],
+  "notes": "Single-file app — no build step. Open index.html directly in a browser, or use one of the servers above to serve it over HTTP (required for localStorage to work correctly in some browsers)."
+}

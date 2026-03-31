@@ -458,6 +458,235 @@ const App = function App() {
     };
   };
 
+  const generatePDF = (e) => {
+    const fK = n => n >= 1000 ? `$${Math.round(n / 1000).toLocaleString()}k` : `$${n.toLocaleString()}`;
+    const fD = n => `$${n.toLocaleString()}`;
+    const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+
+    const canvas = document.createElement("canvas");
+    const W = 2100, H = 2970; // A4-ish at 2x
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    // Background
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, W, H);
+
+    // Header bar
+    ctx.fillStyle = NAVY;
+    ctx.fillRect(0, 0, W, 340);
+
+    // Gold accent line
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(0, 340, W, 8);
+
+    // Logo text
+    ctx.fillStyle = GOLD;
+    ctx.font = "bold 36px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("DUCZER EAST", 100, 100);
+
+    // Title
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 64px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("L3 Managed Services Estimate", 100, 195);
+
+    // Subtitle
+    ctx.font = "36px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = GOLD;
+    ctx.fillText(`${client}`, 100, 260);
+    ctx.fillStyle = "#ffffff88";
+    ctx.font = "28px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`${today}  ·  ${e.tierLabel} environment  ·  ${e.totalFns} L3 service areas  ·  ${SLA_OPTIONS[slaIdx]?.label}`, 100, 310);
+
+    let y = 420;
+
+    // ROM callout
+    ctx.fillStyle = "#F7F7F5";
+    ctx.beginPath();
+    ctx.roundRect(100, y, W - 200, 200, 16);
+    ctx.fill();
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(100, y, 8, 200);
+    ctx.fillStyle = "#999";
+    ctx.font = "28px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Indicative monthly investment", 160, y + 55);
+    ctx.fillStyle = NAVY;
+    ctx.font = "bold 72px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`${fK(e.low)}  –  ${fK(e.high)}`, 160, y + 145);
+    ctx.fillStyle = GOLD;
+    ctx.font = "bold 26px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("per month  ·  order of magnitude", 160, y + 185);
+
+    y += 250;
+
+    // Caveat
+    ctx.fillStyle = GOLD_PALE;
+    ctx.beginPath();
+    ctx.roundRect(100, y, W - 200, 120, 12);
+    ctx.fill();
+    ctx.fillStyle = TEAL;
+    ctx.font = "24px 'Segoe UI', system-ui, sans-serif";
+    const caveat = "This is a rough-order-of-magnitude estimate intended to give you an initial sense of the investment level. It is based on broad assumptions and the information provided. A detailed discovery will refine this into a formal proposal.";
+    const words = caveat.split(" ");
+    let line = "", lineY = y + 40;
+    for (const word of words) {
+      const test = line + word + " ";
+      if (ctx.measureText(test).width > W - 360) {
+        ctx.fillText(line.trim(), 140, lineY);
+        line = word + " "; lineY += 32;
+      } else { line = test; }
+    }
+    if (line.trim()) ctx.fillText(line.trim(), 140, lineY);
+
+    y += 160;
+
+    // Section: What's included
+    ctx.fillStyle = NAVY;
+    ctx.font = "bold 36px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("What's included", 100, y);
+    y += 50;
+
+    // Managed service
+    ctx.fillStyle = "#F7F7F5";
+    ctx.beginPath();
+    ctx.roundRect(100, y, W - 200, 180, 12);
+    ctx.fill();
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(100, y, 8, 180);
+    ctx.fillStyle = NAVY;
+    ctx.font = "bold 30px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("L3 Managed Platform Services", 160, y + 45);
+    ctx.fillText(`${fD(e.managedFee)} /month`, W - 100 - ctx.measureText(`${fD(e.managedFee)} /month`).width, y + 45);
+    ctx.fillStyle = "#888";
+    ctx.font = "24px 'Segoe UI', system-ui, sans-serif";
+    const fnNames = selectedFns.map(k => L3_FUNCTIONS.find(f => f.key === k)?.label).filter(Boolean);
+    let fnLine = "", fnY = y + 85;
+    for (const name of fnNames) {
+      const test = fnLine + (fnLine ? "  ·  " : "") + name;
+      if (ctx.measureText(test).width > W - 360) {
+        ctx.fillText(fnLine, 160, fnY);
+        fnLine = name; fnY += 32;
+      } else { fnLine = test; }
+    }
+    if (fnLine) ctx.fillText(fnLine, 160, fnY);
+
+    y += 210;
+
+    // Pipeline
+    if (e.pipeHours > 0) {
+      ctx.fillStyle = "#F7F7F5";
+      ctx.beginPath();
+      ctx.roundRect(100, y, W - 200, 100, 12);
+      ctx.fill();
+      ctx.fillStyle = BLUE;
+      ctx.fillRect(100, y, 8, 100);
+      ctx.fillStyle = NAVY;
+      ctx.font = "bold 30px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("Pipeline Development & Validation", 160, y + 40);
+      ctx.fillText(`Up to ${e.pipeHours} hrs /month`, W - 100 - ctx.measureText(`Up to ${e.pipeHours} hrs /month`).width, y + 40);
+      ctx.fillStyle = "#888";
+      ctx.font = "24px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("New pipeline builds, data quality validation, and lineage integration", 160, y + 78);
+      y += 120;
+    }
+
+    // Flex pool
+    if (e.flexQtrH > 0) {
+      ctx.fillStyle = "#F7F7F5";
+      ctx.beginPath();
+      ctx.roundRect(100, y, W - 200, 100, 12);
+      ctx.fill();
+      ctx.fillStyle = GREEN;
+      ctx.fillRect(100, y, 8, 100);
+      ctx.fillStyle = NAVY;
+      ctx.font = "bold 30px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("Flexible Resource Pool", 160, y + 40);
+      ctx.fillText(`Up to ${e.flexQtrH} hrs /quarter`, W - 100 - ctx.measureText(`Up to ${e.flexQtrH} hrs /quarter`).width, y + 40);
+      ctx.fillStyle = "#888";
+      ctx.font = "24px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("On-demand specialists for projects and ad-hoc initiatives", 160, y + 78);
+      y += 120;
+    }
+
+    // Asterisk
+    if (e.pipeHours > 0 || e.flexQtrH > 0) {
+      ctx.fillStyle = "#aaa";
+      ctx.font = "22px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("* Additional hours beyond included allocations available at agreed rates.", 120, y + 10);
+      y += 50;
+    }
+
+    // Team
+    y += 20;
+    ctx.fillStyle = NAVY;
+    ctx.font = "bold 36px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Your team", 100, y);
+    ctx.fillStyle = "#aaa";
+    ctx.font = "24px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Senior practitioners from day one — no layers of coordinators or junior staff.", 100, y + 40);
+    y += 70;
+
+    const team = [
+      { role: "Engagement lead / architect", desc: "Strategic oversight, architecture advisory, client alignment", show: true },
+      { role: "Senior platform engineer", desc: "Platform operations, incident resolution, performance tuning", show: selectedFns.some(k => model.engFunctions.includes(k)) },
+      { role: "Governance & lineage specialist", desc: "Atlas, Octopai, security policies, compliance", show: selectedFns.some(k => model.govFunctions.includes(k)) },
+      { role: "Data engineer", desc: "Pipeline development, data quality, testing, deployment", show: e.pipeHours > 0 },
+    ].filter(r => r.show);
+
+    for (const r of team) {
+      ctx.fillStyle = NAVY;
+      ctx.font = "bold 28px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(r.role, 160, y + 10);
+      ctx.fillStyle = "#aaa";
+      ctx.font = "24px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(r.desc, 160, y + 42);
+      y += 70;
+    }
+
+    // Footer
+    y = Math.max(y + 40, H - 200);
+    ctx.fillStyle = NAVY;
+    ctx.fillRect(0, y, W, H - y);
+    ctx.fillStyle = GOLD;
+    ctx.font = "italic bold 28px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Built Different. Delivered Faster.", W / 2 - ctx.measureText("Built Different. Delivered Faster.").width / 2, y + 55);
+    ctx.fillStyle = "#ffffff44";
+    ctx.font = "28px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(" — Duczer East", W / 2 + 20, y + 95);
+    ctx.fillStyle = GOLD;
+    ctx.font = "24px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("duczereast.com/contact", W / 2 - ctx.measureText("duczereast.com/contact").width / 2, y + 140);
+
+    // Convert canvas to PDF using jsPDF
+    const loadJsPDF = () => {
+      return new Promise((resolve, reject) => {
+        if (window.jspdf) return resolve(window.jspdf);
+        const s = document.createElement("script");
+        s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+        s.onload = () => resolve(window.jspdf);
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    };
+
+    loadJsPDF().then(jspdf => {
+      const pdf = new jspdf.jsPDF({ orientation: "portrait", unit: "px", format: [W / 2, H / 2] });
+      const imgData = canvas.toDataURL("image/png");
+      pdf.addImage(imgData, "PNG", 0, 0, W / 2, H / 2);
+      pdf.save(`${client.replace(/[^a-zA-Z0-9 ]/g, "").replace(/\s+/g, "_")}_L3_ROM_Estimate.pdf`);
+    }).catch(() => {
+      // Fallback to PNG if jsPDF fails to load
+      canvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${client.replace(/[^a-zA-Z0-9 ]/g, "").replace(/\s+/g, "_")}_L3_ROM_Estimate.png`;
+        a.click();
+        URL.revokeObjectURL(url);
+      }, "image/png");
+    });
+  };
+
   const canNext = () => {
     if (step === 0) return client.trim().length > 0;
     if (step === 1) return PLATFORM_QS.every(q => platform[q.id] != null);
@@ -890,6 +1119,15 @@ const App = function App() {
                   </button>
                 </div>
               )}
+            </div>
+
+            <div style={{ marginBottom: 16, textAlign: "center" }}>
+              <button onClick={() => generatePDF(e)} style={{
+                padding: "12px 28px", fontSize: 14, fontWeight: 600, fontFamily: SORA,
+                color: NAVY, background: GOLD, border: "none", borderRadius: 8, cursor: "pointer",
+                boxShadow: `0 4px 14px rgba(240,185,48,0.35)`, transition: "opacity 0.15s",
+              }}>Download Estimate (PDF)</button>
+              <div style={{ fontSize: 11, color: GRAY400, marginTop: 8 }}>One-page branded summary · saves as PDF (PNG fallback)</div>
             </div>
 
             <div style={{ background: `linear-gradient(135deg, #000 0%, ${NAVY_MID} 50%, #000 100%)`, borderRadius: 14, padding: "16px 24px", textAlign: "center" }}>
